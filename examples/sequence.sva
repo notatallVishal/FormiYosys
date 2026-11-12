@@ -1,0 +1,6 @@
+module Sequence(input bit clk, input bit a, b, output bit grant);
+    sequence request;
+        first_match((a ##[1:2] b) or (a ##1 a));
+    endsequence
+    assert property (@(posedge clk) request |-> grant);
+endmodule

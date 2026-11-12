@@ -1,0 +1,4 @@
+module Impossible(input logic clk, output logic grant);
+    (* safety *) assert property (@(posedge clk) !grant);
+    (* justice *) assert property (@(posedge clk) s_eventually grant);
+endmodule

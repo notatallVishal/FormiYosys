@@ -1,0 +1,12 @@
+module CounterBoolean(input bit clk, output bit x0, x1, x2);
+    // The same modulo-8 counter, expanded to the supported Boolean subset.
+    // Read the count as {x2, x1, x0}. No counter implementation is supplied.
+    initial assert (!x0 && !x1 && !x2);
+    assert property (@(posedge clk) !x0 |=> x0);
+    assert property (@(posedge clk) x0 |=> !x0);
+    // Boolean inequality is XOR: each higher bit toggles on carry.
+    assert property (@(posedge clk) (x1 != x0) |=> x1);
+    assert property (@(posedge clk) !(x1 != x0) |=> !x1);
+    assert property (@(posedge clk) (x2 != (x1 & x0)) |=> x2);
+    assert property (@(posedge clk) !(x2 != (x1 & x0)) |=> !x2);
+endmodule

@@ -1,0 +1,6 @@
+module Until(input bit clk, input bit req, output bit busy, done);
+    // Wait with busy asserted until done; done must eventually occur.
+    assert property (@(posedge clk) req |-> (busy s_until done));
+    // No done is allowed without busy at the preceding sample.
+    assert property (@(posedge clk) done |-> $past(busy));
+endmodule

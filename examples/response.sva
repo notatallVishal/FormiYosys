@@ -1,0 +1,7 @@
+module Response(input logic clk, input logic req, output logic grant);
+    initial assert (!grant);
+    (* safety *) respond: assert property (@(posedge clk) req |=> grant);
+    (* safety *) clear: assert property (@(posedge clk) !req |=> !grant);
+    (* justice *) assume property (@(posedge clk) s_eventually !req);
+    (* justice *) assert property (@(posedge clk) s_eventually !grant);
+endmodule

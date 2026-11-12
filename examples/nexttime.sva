@@ -1,0 +1,10 @@
+module Nexttime(input bit clk, input bit req,
+                output bit via_nonoverlap, via_delay, via_nexttime);
+    // The same one-sample response expressed three standard SVA ways.
+    assert property (@(posedge clk) req |=> via_nonoverlap);
+    assert property (@(posedge clk) !req |=> !via_nonoverlap);
+    assert property (@(posedge clk) req |-> ##1 via_delay);
+    assert property (@(posedge clk) !req |-> ##1 !via_delay);
+    assert property (@(posedge clk) req |-> nexttime via_nexttime);
+    assert property (@(posedge clk) !req |-> nexttime !via_nexttime);
+endmodule

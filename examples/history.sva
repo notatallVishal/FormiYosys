@@ -1,0 +1,18 @@
+module History(input bit clk, input bit p, q, output bit once, historically, since, weak_since);
+    // These are ordinary SystemVerilog registers, not new SVA keywords.
+    bit h = 1'b1;
+    bit o = 1'b0;
+    bit s = 1'b0;
+    bit w = 1'b1;
+    always_ff @(posedge clk) begin
+        h <= h && p;
+        o <= o || p;
+        s <= q || (p && s);
+        w <= q || (p && w);
+    end
+    // Include the current sample in each historical relation.
+    assert property (@(posedge clk) historically == (h && p));
+    assert property (@(posedge clk) once == (o || p));
+    assert property (@(posedge clk) since == (q || (p && s)));
+    assert property (@(posedge clk) weak_since == (q || (p && w)));
+endmodule

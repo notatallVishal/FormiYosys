@@ -1,0 +1,3 @@
+module MealyCopy(input logic clk, input logic req, output logic grant);
+    (* safety *) assert property (@(posedge clk) grant == req);
+endmodule

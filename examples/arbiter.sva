@@ -1,0 +1,8 @@
+module Arbiter(input logic clk, input logic req0, req1,
+               output logic grant0, grant1);
+    (* safety *) assert property (@(posedge clk) !(grant0 && grant1));
+    (* safety *) assert property (@(posedge clk) grant0 |-> req0);
+    (* safety *) assert property (@(posedge clk) grant1 |-> req1);
+    (* justice *) assert property (@(posedge clk) s_eventually (!req0 || grant0));
+    (* justice *) assert property (@(posedge clk) s_eventually (!req1 || grant1));
+endmodule
