@@ -1,0 +1,12 @@
+.zig-cache/
+zig-out/
+__pycache__/
+*.pyc
+build/
+obj_dir/
+test/
+spectra-exploration/
+spectra-cli.jar
+abc.history
+reports/
+.nvim/
