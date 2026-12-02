@@ -1,0 +1,12 @@
+/** @file : examples/spatial_saturating_counter.sva
+ *  @brief : Spatial saturating counter specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
+module SpatialSaturatingCounter(input bit clk, output bit [2:0] count, output bit done);
+    initial assert (count == 3'd0);
+    assert property (@(posedge clk) count != 3'd7 |=> count == ($past(count) + 3'd1));
+    assert property (@(posedge clk) count == 3'd7 |=> count == $past(count));
+    assert property (@(posedge clk) 1'b1 |-> done == (count == 3'd7));
+endmodule

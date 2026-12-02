@@ -1,3 +1,9 @@
+/** @file : examples/counter.sva
+ *  @brief : Counter specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
 module Counter(input bit clk, output bit [2:0] x);
     // Three-bit arithmetic wraps modulo 8. |=> means next sampled cycle.
     // $past(x) refers to the antecedent cycle, not the consequent's x.

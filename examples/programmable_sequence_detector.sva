@@ -1,0 +1,26 @@
+/** @file : examples/programmable_sequence_detector.sva
+ *  @brief : Loadable eight-bit serial pattern detector, MSB first.
+ *  @see examples/sequence_detector.sva
+ */
+module ProgrammableSequenceDetector(
+    input bit clk, load, serial,
+    input bit [7:0] pattern_in,
+    output bit detected
+);
+    bit [7:0] pattern;
+    bit [7:0] window;
+    bit [3:0] filled;
+
+    initial assert (pattern == 8'd0 && window == 8'd0 && filled == 4'd0);
+    // Loading takes priority over sampling and starts a fresh search.
+    assert property (@(posedge clk) load |=> pattern == $past(pattern_in));
+    assert property (@(posedge clk) !load |=> pattern == $past(pattern));
+    assert property (@(posedge clk) load |=> window == 8'd0 && filled == 4'd0);
+    assert property (@(posedge clk) !load |=> window[7:1] == $past(window[6:0]));
+    assert property (@(posedge clk) !load |=> window[0] == $past(serial));
+    assert property (@(posedge clk) !load && filled < 4'd8
+                     |=> filled == ($past(filled) + 4'd1));
+    assert property (@(posedge clk) !load && filled == 4'd8 |=> filled == 4'd8);
+    // Output reflects the last eight captured bits, after their sampling edge.
+    assert property (@(posedge clk) detected == (filled == 4'd8 && window == pattern));
+endmodule

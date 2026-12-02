@@ -1,0 +1,4 @@
+module AreaChoice(input logic clk, input logic req, input logic enable,
+                  output logic grant, output logic spare);
+    (* safety *) assert property (@(posedge clk) (req && enable) |-> grant);
+endmodule

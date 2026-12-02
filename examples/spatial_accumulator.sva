@@ -1,0 +1,10 @@
+/** @file : examples/spatial_accumulator.sva
+ *  @brief : Spatial accumulator specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
+module SpatialAccumulator(input bit clk, input bit [1:0] data, output bit [2:0] sum);
+    initial assert (sum == 3'd0);
+    assert property (@(posedge clk) 1'b1 |=> sum == ($past(sum) + $past(data)));
+endmodule

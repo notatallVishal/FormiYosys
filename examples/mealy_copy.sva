@@ -1,3 +1,9 @@
+/** @file : examples/mealy_copy.sva
+ *  @brief : Mealy copy specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
 module MealyCopy(input logic clk, input logic req, output logic grant);
     (* safety *) assert property (@(posedge clk) grant == req);
 endmodule

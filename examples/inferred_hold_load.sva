@@ -1,0 +1,11 @@
+/** @file : examples/inferred_hold_load.sva
+ *  @brief : Inferred hold load specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
+module InferredHoldLoad(input bit clk, input bit en, input bit [1:0] data, output bit [1:0] q);
+    initial assert (q == 2'b10);
+    assert property (@(posedge clk) en |=> q == $past(data));
+    assert property (@(posedge clk) !en |=> q == $past(q));
+endmodule

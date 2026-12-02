@@ -1,0 +1,9 @@
+/** @file : examples/incremental_relaxed.sva
+ *  @brief : Incremental relaxed specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
+module IncrementalDemo(input bit clk, input bit req, output bit grant);
+    assert property (@(posedge clk) req |-> grant);
+endmodule

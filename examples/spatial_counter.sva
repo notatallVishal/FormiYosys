@@ -1,0 +1,11 @@
+/** @file : examples/spatial_counter.sva
+ *  @brief : Spatial counter specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
+module SpatialCounter(input bit clk, en, output bit [2:0] count);
+    initial assert (count == 3'd2);
+    assert property (@(posedge clk) en |=> count == ($past(count) + 3'd1));
+    assert property (@(posedge clk) !en |=> count == $past(count));
+endmodule

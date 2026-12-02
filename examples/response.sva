@@ -1,3 +1,9 @@
+/** @file : examples/response.sva
+ *  @brief : Response specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
 module Response(input logic clk, input logic req, output logic grant);
     initial assert (!grant);
     (* safety *) respond: assert property (@(posedge clk) req |=> grant);

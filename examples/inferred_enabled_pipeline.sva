@@ -1,0 +1,11 @@
+/** @file : examples/inferred_enabled_pipeline.sva
+ *  @brief : Inferred enabled pipeline specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
+module InferredEnabledPipeline(input bit clk, input bit en, input bit data, output bit stage0, output bit stage1);
+    initial assert (!stage0 && !stage1);
+    assert property (@(posedge clk) en |=> stage0 == $past(data) && stage1 == $past(stage0));
+    assert property (@(posedge clk) !en |=> stage0 == $past(stage0) && stage1 == $past(stage1));
+endmodule

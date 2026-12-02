@@ -1,3 +1,9 @@
+/** @file : examples/internal_nets.sva
+ *  @brief : Internal nets specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
 module InternalNets(input bit clk, input bit [1:0] a, output bit at_zero);
     wire logic [1:0] sum;
     // The local value is specified by SVA and stays inside the generated RTL.

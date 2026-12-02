@@ -1,0 +1,10 @@
+{
+  "$schema": "https://raw.githubusercontent.com/zigtools/zls/refs/tags/0.17.0/schema.json",
+  "enable_build_on_save": true,
+  "build_on_save_args": ["check", "-j1"],
+  "warn_style": false,
+  "force_autofix": false,
+  "prefer_ast_check_as_child_process": true,
+  "enable_snippets": true,
+  "completion_label_details": true
+}

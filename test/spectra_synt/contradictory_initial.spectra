@@ -1,0 +1,4 @@
+module ContradictoryInitial
+sys boolean x;
+gar initially x;
+gar initially !x;

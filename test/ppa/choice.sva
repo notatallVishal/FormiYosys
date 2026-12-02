@@ -1,0 +1,3 @@
+module Choice(input logic clk, input logic req, output logic grant, output logic spare);
+    (* safety *) assert property (@(posedge clk) req |-> grant);
+endmodule

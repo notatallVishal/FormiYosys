@@ -1,0 +1,7 @@
+module FairResponse
+env boolean req;
+sys boolean grant;
+gar initially !grant;
+gar G (next(grant) <-> req);
+gar GF !grant;
+asm GF !req;

@@ -1,0 +1,4 @@
+module Copy
+env boolean req;
+sys boolean grant;
+gar G (grant <-> req);

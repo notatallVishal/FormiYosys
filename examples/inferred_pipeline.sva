@@ -1,0 +1,11 @@
+/** @file : examples/inferred_pipeline.sva
+ *  @brief : Inferred pipeline specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
+module InferredPipeline(input bit clk, input bit [1:0] data, output bit [1:0] stage0, output bit [1:0] stage1);
+    initial assert (stage0 == 2'b00 && stage1 == 2'b00);
+    assert property (@(posedge clk) 1'b1 |=> stage0 == $past(data));
+    assert property (@(posedge clk) 1'b1 |=> stage1 == $past(stage0));
+endmodule

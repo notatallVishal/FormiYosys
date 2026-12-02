@@ -1,14 +1,37 @@
-//! Parser and verified GR(1) templates for a strict SystemVerilog/SVA subset.
+//! @file : src/full_sva_gr1.zig
+//! @brief : Verified GR(1) reduction and typed metadata for the full-SVA frontend.
+//! Full-language parsing and bind elaboration use the native project frontend.
+//! This stage searches supported, semantics-preserving GR(1) reductions.
+//! @author : vishal.
+//! File styled by GPT-6.
+//! @source https://ziglang.org/documentation/0.17.0/#Comments
+//! @see README.md, src/root.zig
+
 const std = @import("std");
 const A = std.heap.page_allocator;
 const List = std.array_list.Managed;
+/// @type Token : Token representation used by full sva gr1.
 const Token = struct { text: []const u8, line: usize };
+/// @brief : Compare text without allocating.
+/// @param[in] a : Allocator owning newly created data.
+/// @param[in] b : B used by this operation.
+/// @return : True when the documented condition holds; false otherwise.
 fn eq(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
 }
+/// @brief : Allocate formatted text.
+/// @param[in] pattern : Compile-time formatting pattern.
+/// @param[in] args : Arguments consumed by this operation.
+/// @return : The computed result on success.
+/// @error : Propagates allocation and called-operation failures.
 fn fmt(comptime pattern: []const u8, args: anytype) ![]const u8 {
     return std.fmt.allocPrint(A, pattern, args);
 }
+/// @brief : Tokenize source while retaining source locations.
+/// @param[in] source : Input source text or syntax representation.
+/// @return : The computed result on success.
+/// @error : UnsupportedSva, UnterminatedComment. Propagates allocation and called-operation
+/// failures.
 fn lex(source: []const u8) ![]Token {
     var tokens = List(Token).init(A);
     var i: usize = 0;
@@ -69,6 +92,7 @@ fn lex(source: []const u8) ![]Token {
     try tokens.append(.{ .text = "<EOF>", .line = line });
     return tokens.toOwnedSlice();
 }
+/// @type Node : Node representation used by full sva gr1.
 const Node = struct {
     op: []const u8,
     lhs: ?*Node = null,
@@ -76,17 +100,30 @@ const Node = struct {
     low: usize = 0,
     high: ?usize = 0,
 };
+/// @brief : Node for full sva gr1.
+/// @param[in] op : Op used by this operation.
+/// @param[in] lhs : Lhs used by this operation.
+/// @param[in] rhs : Rhs used by this operation.
+/// @return : The computed result on success.
+/// @error : Propagates allocation and called-operation failures.
 fn node(op: []const u8, lhs: ?*Node, rhs: ?*Node) !*Node {
     const n = try A.create(Node);
     n.* = .{ .op = op, .lhs = lhs, .rhs = rhs };
     return n;
 }
+/// @type Signal : Signal representation used by full sva gr1.
 const Signal = struct { name: []const u8, input: bool, bit: bool, helper: bool = false, local: bool = false, wire: bool = false, initial: ?bool = null, next: ?*Node = null, width: usize = 1, vector: bool = false };
+/// @type Alias : Alias representation used by full sva gr1.
 const Alias = struct { name: []const u8, body: *Node, property: bool };
+/// @type Match : Match representation used by full sva gr1.
 const Match = struct { length: usize, text: []const u8 };
+/// @type State : State representation used by full sva gr1.
 const State = struct { text: []const u8, system: bool = false, bit: bool = true };
+/// @type Role : Role representation used by full sva gr1.
 const Role = enum { assumption, guarantee };
+/// @type Parser : Parser representation used by full sva gr1.
 const Parser = struct {
+    quiet: bool = false,
     tokens: []Token,
     pos: usize = 0,
     signals: List(Signal) = List(Signal).init(A),
@@ -96,46 +133,91 @@ const Parser = struct {
     safety: usize = 0,
     justice: usize = 0,
     properties: List(Property) = List(Property).init(A),
+    /// @brief : Inspect the next token without consuming it.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @return : The computed result on success.
     fn peek(self: *Parser) []const u8 {
         return self.tokens[self.pos].text;
     }
+    /// @brief : Consume the next token only when it matches the requested text.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in] word : Packed-word index or expected token.
+    /// @return : True when the documented condition holds; false otherwise.
     fn take(self: *Parser, word: []const u8) bool {
         if (!eq(self.peek(), word)) return false;
         self.pos += 1;
         return true;
     }
+    /// @brief : Report a source-located parse failure.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in] message : Message used by this operation.
+    /// @return : The computed result on success.
     fn fail(self: *Parser, message: []const u8) error{InvalidSva} {
-        std.debug.print("line {d}, near '{s}': {s}\n", .{ self.tokens[self.pos].line, self.peek(), message });
+        if (!self.quiet) std.debug.print("line {d}, near '{s}': {s}\n", .{ self.tokens[self.pos].line, self.peek(), message });
         return error.InvalidSva;
     }
+    /// @brief : Require and consume the expected token.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in] word : Packed-word index or expected token.
+    /// @return : Completes the operation on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn expect(self: *Parser, word: []const u8) !void {
         if (!self.take(word)) return self.fail(try fmt("expected '{s}'", .{word}));
     }
+    /// @brief : Read and validate an identifier.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn identifier(self: *Parser) ![]const u8 {
         const name = self.peek();
         if (!@import("sv_names.zig").plainName(name)) return self.fail("expected a non-keyword SystemVerilog identifier");
-        for (name) |c| if (c == '$') return self.fail("dollar signs in identifiers are outside the Spectra-targeted MVP subset");
+        for (name) |c| if (c == '$') return self.fail("dollar signs in identifiers are outside the Spectra-targeted subset");
         self.pos += 1;
         return name;
     }
+    /// @brief : Find signal for full sva gr1.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in] name : Identifier to look up or render.
+    /// @return : The computed result on success; optional results may be null.
     fn findSignal(self: *Parser, name: []const u8) ?*Signal {
         for (self.signals.items) |*signal| if (eq(signal.name, name)) return signal;
         return null;
     }
+    /// @brief : Add signal for full sva gr1.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in] signal : Signal used by this operation.
+    /// @return : Completes the operation on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn addSignal(self: *Parser, signal: Signal) !void {
         if (self.findSignal(signal.name) != null) return self.fail("duplicate signal");
         if (eq(signal.name, "Zn") or std.mem.startsWith(u8, signal.name, "__sva_") or std.mem.startsWith(u8, signal.name, "__spectra_") or std.mem.startsWith(u8, signal.name, "__bv_")) return self.fail("reserved controller variable name");
         try self.signals.append(signal);
     }
+    /// @brief : Write the complete artifact contents.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in] pattern : Compile-time formatting pattern.
+    /// @param[in] args : Arguments consumed by this operation.
+    /// @return : Completes the operation on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn write(self: *Parser, comptime pattern: []const u8, args: anytype) !void {
         try self.text.appendSlice(try fmt(pattern, args));
     }
+    /// @brief : Read a nonnegative integer within the supported bounds.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn integer(self: *Parser) !usize {
         const v = std.fmt.parseInt(usize, self.peek(), 10) catch return self.fail("expected a nonnegative integer constant");
-        if (v > 8) return self.fail("MVP temporal/repetition bound is at most 8");
+        if (v > 8) return self.fail("temporal/repetition bound is at most 8");
         self.pos += 1;
         return v;
     }
+    /// @brief : Range for full sva gr1.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in,out] n : Expression node or requested element count.
+    /// @param[in] default : Default used by this operation.
+    /// @return : Completes the operation on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn range(self: *Parser, n: *Node, default: usize) !void {
         n.low = default;
         n.high = default;
@@ -150,9 +232,12 @@ const Parser = struct {
         }
         if (n.high) |hi| if (hi < n.low) return self.fail("range upper bound is below its lower bound");
     }
+    /// @brief : Return the binding strength of an operator.
+    /// @param[in] op : Op used by this operation.
+    /// @return : The computed result on success.
     fn precedence(op: []const u8) u8 {
-        if (eq(op, "|->") or eq(op, "|=>")) return 1;
-        if (eq(op, "s_until") or eq(op, "until")) return 2;
+        if (eq(op, "|->") or eq(op, "|=>") or eq(op, "implies") or eq(op, "iff")) return 1;
+        if (eq(op, "s_until") or eq(op, "until") or eq(op, "s_until_with") or eq(op, "until_with")) return 2;
         if (eq(op, "or")) return 3;
         if (eq(op, "and")) return 4;
         if (eq(op, "intersect") or eq(op, "within")) return 5;
@@ -168,6 +253,11 @@ const Parser = struct {
         if (eq(op, "+") or eq(op, "-")) return 15;
         return 0;
     }
+    /// @brief : Parse an expression using precedence climbing.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in] minimum : Minimum accepted operator precedence.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn expression(self: *Parser, minimum: u8) anyerror!*Node {
         var lhs: *Node = undefined;
         const op = self.peek();
@@ -181,10 +271,10 @@ const Parser = struct {
             lhs = try node("##", try node("1", null, null), null);
             try self.range(lhs, 1);
             lhs.rhs = try self.expression(8);
-        } else if (self.take("nexttime") or self.take("s_nexttime") or self.take("always") or self.take("s_eventually")) {
+        } else if (self.take("nexttime") or self.take("s_nexttime") or self.take("always") or self.take("s_always") or self.take("s_eventually") or self.take("eventually")) {
             lhs = try node(op, null, null);
             const explicit_range = eq(self.peek(), "[");
-            try self.range(lhs, if (eq(op, "s_eventually") or eq(op, "always")) 0 else 1);
+            try self.range(lhs, if (eq(op, "s_eventually") or eq(op, "eventually") or eq(op, "always") or eq(op, "s_always")) 0 else 1);
             if (!explicit_range and (eq(op, "s_eventually") or eq(op, "always"))) lhs.high = null;
             lhs.lhs = try self.expression(8);
         } else if (self.take("first_match") or self.take("strong") or self.take("weak")) {
@@ -198,7 +288,7 @@ const Parser = struct {
             lhs = try node(op, try self.expression(1), null);
             lhs.low = 1;
             if (self.take(",")) {
-                if (!eq(op, "$past")) return self.fail("only $past accepts a sample count in this MVP");
+                if (!eq(op, "$past")) return self.fail("only $past accepts a sample count in this supported subset");
                 lhs.low = try self.integer();
                 if (lhs.low == 0) return self.fail("$past sample count must be positive");
             }
@@ -234,7 +324,7 @@ const Parser = struct {
                 repeated.high = repeated.low;
                 if (self.take(":")) repeated.high = if (self.take("$")) null else try self.integer();
                 try self.expect("]");
-                if (repeated.low == 0) return self.fail("empty repetitions are outside the MVP GR(1) templates");
+                if (repeated.low == 0) return self.fail("empty repetitions are outside the GR(1) templates");
                 if (repeated.high == null or repeated.high.? < repeated.low) return self.fail("repetition requires an ordered finite count range");
                 lhs = repeated;
                 continue;
@@ -250,12 +340,20 @@ const Parser = struct {
         }
         return lhs;
     }
+    /// @brief : Determine whether an expression contains only state and sampled values.
+    /// @param[in,out] n : Expression node or requested element count.
+    /// @return : True when the documented condition holds; false otherwise.
     fn pure(n: *Node) bool {
         if (n.lhs == null and n.rhs == null) return true;
         if (eq(n.op, "!") or eq(n.op, "~") or eq(n.op, "@select") or std.mem.startsWith(u8, n.op, "$")) return pure(n.lhs.?);
         if (eq(n.op, "&&") or eq(n.op, "||") or eq(n.op, "&") or eq(n.op, "|") or eq(n.op, "^") or eq(n.op, "==") or eq(n.op, "!=") or eq(n.op, "and") or eq(n.op, "or") or eq(n.op, "+") or eq(n.op, "-") or eq(n.op, "<") or eq(n.op, "<=") or eq(n.op, ">") or eq(n.op, ">=")) return pure(n.lhs.?) and pure(n.rhs.?);
         return false;
     }
+    /// @brief : Apply the requested number of previous-cycle operators.
+    /// @param[in] text : Text to inspect or emit.
+    /// @param[in] ticks : Ticks used by this operation.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn past(text: []const u8, ticks: usize) anyerror![]const u8 {
         var result = text;
         for (0..ticks) |_| {
@@ -264,12 +362,23 @@ const Parser = struct {
         return result;
     }
     // Ports are at most 8 bits; unsized decimal operands require 32 bits.
+    /// @type Bits : Bits representation used by full sva gr1.
     const Bits = struct { values: [32][]const u8 = undefined, width: usize, system: bool = false, bit: bool = true };
+    /// @brief : Negate a Boolean expression while folding constants.
+    /// @param[in] a : Allocator owning newly created data.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn negate(a: []const u8) ![]const u8 {
         if (eq(a, "true")) return "false";
         if (eq(a, "false")) return "true";
         return fmt("!({s})", .{a});
     }
+    /// @brief : Build a Boolean gate expression and fold constant operands.
+    /// @param[in] op : Op used by this operation.
+    /// @param[in] a : Allocator owning newly created data.
+    /// @param[in] b : B used by this operation.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn gate(op: []const u8, a: []const u8, b: []const u8) ![]const u8 {
         if (eq(op, "<->")) {
             if (eq(a, b)) return "true";
@@ -297,11 +406,20 @@ const Parser = struct {
         }
         return fmt("({s} {s} {s})", .{ a, op, b });
     }
+    /// @brief : Reduce an encoded word to its Boolean truth value.
+    /// @param[in] b : B used by this operation.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn truth(b: Bits) ![]const u8 {
         var result: []const u8 = "false";
         for (b.values[0..b.width]) |v| result = try gate("|", result, v);
         return result;
     }
+    /// @brief : Decode a supported literal and its expression width.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in] text : Text to inspect or emit.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn literal(self: *Parser, text: []const u8) !struct { width: usize, value: u32 } {
         const quote = std.mem.indexOfScalar(u8, text, '\'');
         var width: usize = 32;
@@ -327,6 +445,11 @@ const Parser = struct {
         const value = std.fmt.parseInt(u32, clean[0..count], base) catch return self.fail("invalid or unknown-valued integer literal");
         return .{ .width = width, .value = value };
     }
+    /// @brief : Determine expression width using SystemVerilog width rules.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in,out] n : Expression node or requested element count.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn bitWidth(self: *Parser, n: *Node) anyerror!usize {
         if (n.lhs == null) {
             if (n.op.len > 0 and std.ascii.isDigit(n.op[0])) return (try self.literal(n.op)).width;
@@ -342,11 +465,21 @@ const Parser = struct {
         const left = try self.bitWidth(n.lhs.?);
         return if (n.rhs) |right| @max(left, try self.bitWidth(right)) else left;
     }
+    /// @brief : Determine whether an expression has signed arithmetic semantics.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in,out] n : Expression node or requested element count.
+    /// @return : True when the documented condition holds; false otherwise.
     fn signed(self: *Parser, n: *Node) bool {
         if (n.lhs == null) return n.op.len > 0 and std.ascii.isDigit(n.op[0]) and std.mem.indexOfScalar(u8, n.op, '\'') == null;
         if (eq(n.op, "@select") or eq(n.op, "!") or eq(n.op, "&&") or eq(n.op, "||") or eq(n.op, "and") or eq(n.op, "or") or eq(n.op, "==") or eq(n.op, "!=") or eq(n.op, "<") or eq(n.op, "<=") or eq(n.op, ">") or eq(n.op, ">=") or eq(n.op, "$stable") or eq(n.op, "$changed") or eq(n.op, "$rose") or eq(n.op, "$fell")) return false;
         return self.signed(n.lhs.?) and (if (n.rhs) |right| self.signed(right) else true);
     }
+    /// @brief : Lower an expression to width-aware Boolean bit expressions.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in,out] n : Expression node or requested element count.
+    /// @param[in] context : Context used by this operation.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn bits(self: *Parser, n: *Node, context: usize) anyerror!Bits {
         const width = @max(context, try self.bitWidth(n));
         var result = Bits{ .width = width };
@@ -392,7 +525,7 @@ const Parser = struct {
                 for (0..a.width) |i| result.values[i] = a.values[i];
                 return result;
             }
-            if (!a.bit) return self.fail("MVP sampled history requires bit operands for defined zero-valued prehistory; use bit signals or an initialized helper register");
+            if (!a.bit) return self.fail("sampled history requires bit operands for defined zero-valued prehistory; use bit signals or an initialized helper register");
             if (eq(n.op, "$past")) {
                 for (0..a.width) |i| result.values[i] = try past(a.values[i], n.low);
                 return result;
@@ -451,13 +584,25 @@ const Parser = struct {
         for (0..width) |i| result.values[i] = try gate(if (eq(n.op, "^")) "xor" else n.op, a.values[i], b.values[i]);
         return result;
     }
+    /// @brief : Lower a state predicate and track signal ownership.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in,out] n : Expression node or requested element count.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn state(self: *Parser, n: *Node) anyerror!State {
         if (!pure(n)) return self.fail("GR(1) template requires a Boolean/past expression here");
         const b = try self.bits(n, 0);
         return .{ .text = try truth(b), .system = b.system, .bit = b.bit };
     }
+    /// @brief : Append match for full sva gr1.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in,out] list : List used by this operation.
+    /// @param[in] length : Length used by this operation.
+    /// @param[in] text : Text to inspect or emit.
+    /// @return : Completes the operation on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn appendMatch(self: *Parser, list: *List(Match), length: usize, text: []const u8) !void {
-        if (length == 0 or length > 16 or list.items.len >= 256) return self.fail("bounded sequence exceeds the MVP match/horizon limit");
+        if (length == 0 or length > 16 or list.items.len >= 256) return self.fail("bounded sequence exceeds the match/horizon limit");
         // Merge alternatives of equal duration before composing them.
         for (list.items) |*m| if (m.length == length) {
             m.text = try fmt("({s} | {s})", .{ m.text, text });
@@ -465,6 +610,14 @@ const Parser = struct {
         };
         try list.append(.{ .length = length, .text = text });
     }
+    /// @brief : Concat for full sva gr1.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in] a : Allocator owning newly created data.
+    /// @param[in] b : B used by this operation.
+    /// @param[in] low : Low used by this operation.
+    /// @param[in] high : High used by this operation.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn concat(self: *Parser, a: []Match, b: []Match, low: usize, high: usize) ![]Match {
         var out = List(Match).init(A);
         for (a) |left| for (b) |right| {
@@ -475,6 +628,11 @@ const Parser = struct {
         };
         return out.toOwnedSlice();
     }
+    /// @brief : Expand a supported finite sequence into its possible matches.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in,out] n : Expression node or requested element count.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn sequence(self: *Parser, n: *Node) anyerror![]Match {
         if (eq(n.op, "@sequence")) return self.sequence(n.lhs.?);
         if (pure(n)) {
@@ -536,9 +694,14 @@ const Parser = struct {
                 if (inner.length > outer.length) continue;
                 for (0..outer.length - inner.length + 1) |offset| try self.appendMatch(&result, outer.length, try fmt("({s} & {s})", .{ outer.text, try past(inner.text, offset) }));
             };
-        } else return self.fail("unsupported combination outside the MVP GR(1) templates");
+        } else return self.fail("unsupported combination outside the GR(1) templates");
         return result.toOwnedSlice();
     }
+    /// @brief : Render a supported sequence antecedent as a state predicate.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in,out] n : Expression node or requested element count.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn suffix(self: *Parser, n: *Node) anyerror![]const u8 {
         if (eq(n.op, "@sequence")) return self.suffix(n.lhs.?);
         if (pure(n)) return (try self.state(n)).text;
@@ -562,15 +725,88 @@ const Parser = struct {
         for (matches) |m| result = try fmt("({s} | ({s} & {s}))", .{ result, try past("true", m.length - 1), m.text });
         return result;
     }
+    /// @brief : Append an assumption or guarantee with its temporal classification.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in] role : Explicit assumption or guarantee ownership.
+    /// @param[in] justice : Justice used by this operation.
+    /// @param[in] expression_text : Expression text used by this operation.
+    /// @return : Completes the operation on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn constraint(self: *Parser, role: Role, justice: bool, expression_text: []const u8) !void {
         if (justice) self.justice += 1 else self.safety += 1;
         try self.write("{s} {s} {s};\n", .{ if (role == .assumption) "asm" else "gar", if (justice) "GF" else "always", expression_text });
     }
+    /// @brief : Report the established temporal equivalence when diagnostics are enabled.
+    /// @param[in,out] self : Parser diagnostic configuration.
+    /// @param[in] name : Temporal equivalence applied by the reduction.
+    /// @return : Completes the operation on success.
+    fn reduction(self: *Parser, name: []const u8) void {
+        if (!self.quiet) std.debug.print("GR(1) reduction: {s}\n", .{name});
+    }
+    /// @brief : Reduce a supported temporal obligation to verified GR(1) templates.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in,out] n : Expression node or requested element count.
+    /// @param[in] trigger : Boolean condition activating the temporal obligation.
+    /// @param[in] role : Explicit assumption or guarantee ownership.
+    /// @return : Completes the operation on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn lower(self: *Parser, n: *Node, trigger: []const u8, role: Role) anyerror!void {
+        // These are equivalences on infinite traces, not candidate contract changes.
+        if (eq(n.op, "implies")) {
+            self.reduction("Boolean implication to overlapping implication");
+            if (!pure(n.lhs.?)) return self.fail("no established GR(1) reduction for a temporal implication antecedent");
+            return self.lower(try node("|->", n.lhs, n.rhs), trigger, role);
+        }
+        if (eq(n.op, "iff")) {
+            self.reduction("Boolean equivalence to two implications");
+            if (!pure(n.lhs.?) or !pure(n.rhs.?)) return self.fail("temporal equivalence needs a more general reduction");
+            try self.lower(try node("|->", n.lhs, n.rhs), trigger, role);
+            return self.lower(try node("|->", n.rhs, n.lhs), trigger, role);
+        }
+        if (eq(n.op, "until_with") or eq(n.op, "s_until_with")) {
+            self.reduction("overlapping until: p U/W (p and q)");
+            return self.lower(try node(if (eq(n.op, "s_until_with")) "s_until" else "until", n.lhs, try node("&&", n.lhs, n.rhs)), trigger, role);
+        }
+        if (eq(n.op, "s_always") or eq(n.op, "eventually")) {
+            if (n.high == null) return self.fail("bounded weak/strong temporal form requires a finite interval");
+            self.reduction("finite-horizon strong/weak equivalence on infinite traces");
+            const translated = try node(if (eq(n.op, "s_always")) "always" else "s_eventually", n.lhs, null);
+            translated.low = n.low;
+            translated.high = n.high;
+            return self.lower(translated, trigger, role);
+        }
+        if (eq(n.op, "and") and (!pure(n.lhs.?) or !pure(n.rhs.?))) {
+            self.reduction("conjunction of property obligations");
+            try self.lower(n.lhs.?, trigger, role);
+            return self.lower(n.rhs.?, trigger, role);
+        }
+        if ((eq(n.op, "always") or eq(n.op, "s_eventually")) and n.low == 0 and n.high == null) {
+            const inner = n.lhs.?;
+            if (eq(inner.op, n.op) and inner.low == 0 and inner.high == null) {
+                self.reduction("idempotence of unbounded G/G or F/F");
+                return self.lower(inner, trigger, role);
+            }
+            if (eq(n.op, "always") and eq(inner.op, "s_eventually") and inner.low == 0 and inner.high == null and pure(inner.lhs.?)) {
+                self.reduction("recurring response after activation to justice with past activation memory");
+                const body = try self.state(inner.lhs.?);
+                return self.constraint(role, true, try fmt("(!(O ({s})) | {s})", .{ trigger, body.text }));
+            }
+        }
+        if (eq(n.op, "!") and !pure(n.lhs.?)) {
+            const inner = n.lhs.?;
+            if ((eq(inner.op, "always") or eq(inner.op, "s_eventually")) and inner.low == 0 and inner.high == null) {
+                self.reduction("duality: not G p = F not p; not F p = G not p");
+                const dual = try node(if (eq(inner.op, "always")) "s_eventually" else "always", try node("!", inner.lhs, null), null);
+                dual.high = null;
+                return self.lower(dual, trigger, role);
+            }
+        }
         if (eq(n.op, "@property")) return self.lower(n.lhs.?, trigger, role);
         if (eq(n.op, "|->") or eq(n.op, "|=>")) {
-            if (!eq(trigger, "true")) return self.fail("nested property implications are outside the MVP GR(1) templates");
-            const condition = try self.suffix(n.lhs.?);
+            if (!eq(trigger, "true") and !pure(n.lhs.?)) return self.fail("nested temporal antecedent requires correlated sequence obligations");
+            const antecedent = try self.suffix(n.lhs.?);
+            const condition = if (eq(trigger, "true")) antecedent else try fmt("({s} & {s})", .{ trigger, antecedent });
+            if (!eq(trigger, "true")) self.reduction("nested Boolean implication to conjoined trigger");
             return self.lower(n.rhs.?, if (eq(n.op, "|=>")) try past(condition, 1) else condition, role);
         }
         if (eq(n.op, "nexttime") or eq(n.op, "s_nexttime")) {
@@ -609,7 +845,7 @@ const Parser = struct {
         if (eq(n.op, "strong") or eq(n.op, "weak")) {
             const body = n.lhs.?;
             if (eq(body.op, "##") and body.high == null and pure(body.lhs.?)) {
-                if (eq(n.op, "weak")) return self.fail("weak unbounded sequence completion is outside the MVP templates; use s_eventually or strong when eventual completion is intended");
+                if (eq(n.op, "weak")) return self.fail("weak unbounded sequence completion is outside the templates; use s_eventually or strong when eventual completion is intended");
                 const first = try self.state(body.lhs.?);
                 try self.constraint(role, false, try fmt("({s} -> {s})", .{ trigger, first.text }));
                 const f = try node("s_eventually", body.rhs, null);
@@ -631,7 +867,12 @@ const Parser = struct {
         for (matches) |m| condition = try fmt("({s} | {s})", .{ condition, try past(m.text, horizon - (m.length - 1)) });
         try self.constraint(role, false, try fmt("({s} -> {s})", .{ try past(trigger, horizon), condition }));
     }
+    /// @type Property : Property representation used by full sva gr1.
     const Property = struct { body: *Node, role: Role, initial: bool, attribute: ?[]const u8, location: usize };
+    /// @brief : Require the supported positive-edge sampling clock.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @return : Completes the operation on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn clock(self: *Parser) !void {
         try self.expect("@");
         try self.expect("(");
@@ -639,12 +880,17 @@ const Parser = struct {
         try self.expect("clk");
         try self.expect(")");
     }
+    /// @brief : Parse an explicitly classified assumption or assertion.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in] initial : Whether this is an initial constraint.
+    /// @return : Completes the operation on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn property(self: *Parser, initial: bool) !void {
         const location = self.pos;
         var attribute: ?[]const u8 = null;
         if (!initial and self.take("(*")) {
             attribute = try self.identifier();
-            if (!eq(attribute.?, "safety") and !eq(attribute.?, "justice")) return self.fail("MVP recognizes only safety/justice classification attributes");
+            if (!eq(attribute.?, "safety") and !eq(attribute.?, "justice")) return self.fail("recognizes only safety/justice classification attributes");
             try self.expect("*)");
         }
         if (self.pos + 1 < self.tokens.len and eq(self.tokens[self.pos + 1].text, ":")) {
@@ -671,6 +917,10 @@ const Parser = struct {
         try self.properties.append(.{ .body = body, .role = role, .initial = initial, .attribute = attribute, .location = location });
         if (role == .guarantee) self.guarantees += 1;
     }
+    /// @brief : Parse one deterministic history-helper register update.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @return : Completes the operation on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn helperUpdate(self: *Parser) !void {
         if (!@import("sv_names.zig").plainName(self.peek())) return self.fail("always_ff only supports unconditional history-helper updates; expose other RTL values as inputs constrained by assume property");
         const name = try self.identifier();
@@ -683,6 +933,12 @@ const Parser = struct {
         signal.next = body;
         try self.expect(";");
     }
+    /// @brief : Check whether an expression depends on system-owned values.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @param[in,out] n : Expression node or requested element count.
+    /// @param[in] visited : Visited used by this operation.
+    /// @return : True when the documented condition holds; false otherwise.
+    /// @error : Propagates allocation and called-operation failures.
     fn dependsSystem(self: *Parser, n: *Node, visited: u64) anyerror!bool {
         if (n.lhs == null and n.rhs == null) {
             for (self.signals.items, 0..) |signal, i| if (eq(signal.name, n.op)) {
@@ -696,6 +952,10 @@ const Parser = struct {
         }
         return (if (n.lhs) |left| try self.dependsSystem(left, visited) else false) or (if (n.rhs) |right| try self.dependsSystem(right, visited) else false);
     }
+    /// @brief : Parse the input and validate supported declarations and properties.
+    /// @param[in,out] self : Current instance; mutable pointers may update its state.
+    /// @return : The computed result on success.
+    /// @error : Propagates allocation and called-operation failures.
     fn parse(self: *Parser) ![]const u8 {
         try self.expect("module");
         const module = try self.identifier();
@@ -855,8 +1115,8 @@ const Parser = struct {
         for (self.properties.items, 0..) |p, i| {
             const end_position = self.pos;
             self.pos = p.location;
-            // Conservative contract discipline for the MVP. A role is never guessed.
-            if (p.role == .assumption and try self.dependsSystem(p.body, 0)) return self.fail("MVP GR(1) assumptions must depend on inputs/input history only; cannot constrain next-cycle outputs");
+            // Conservative contract discipline for the supported subset. A role is never guessed.
+            if (p.role == .assumption and try self.dependsSystem(p.body, 0)) return self.fail("GR(1) assumptions must depend on inputs/input history only; cannot constrain next-cycle outputs");
             const safety_before = self.safety;
             const justice_before = self.justice;
             if (p.initial) {
@@ -868,11 +1128,74 @@ const Parser = struct {
                 if (eq(attribute, "justice") and self.justice == justice_before) return self.fail("justice attribute conflicts with a safety-only requirement");
             }
             self.pos = end_position;
-            std.debug.print("property {d}: {s}, {s}\n", .{ i + 1, if (p.role == .assumption) "assumption" else "guarantee", if (p.initial) "initial" else if (self.justice != justice_before and self.safety != safety_before) "safety + justice" else if (self.justice != justice_before) "justice" else "safety" });
+            if (!self.quiet) std.debug.print("property {d}: {s}, {s}\n", .{ i + 1, if (p.role == .assumption) "assumption" else "guarantee", if (p.initial) "initial" else if (self.justice != justice_before and self.safety != safety_before) "safety + justice" else if (self.justice != justice_before) "justice" else "safety" });
         }
         return self.text.toOwnedSlice();
     }
 };
+const semantics = @import("sva_semantics.zig");
+
+/// @brief : Export an expression once, placing child nodes before parents.
+/// @param[in,out] parser : Parser used by this operation.
+/// @param[in,out] n : Expression node or requested element count.
+/// @param[in,out] nodes : Expression or BDD node storage.
+/// @param[in,out] memo : Memo used by this operation.
+/// @return : The computed result on success.
+/// @error : Propagates allocation and called-operation failures.
+fn graphNode(parser: *Parser, n: *Node, nodes: *List(semantics.Expr), memo: *std.AutoHashMap(*Node, usize)) anyerror!usize {
+    if (memo.get(n)) |index| return index;
+    const lhs = if (n.lhs) |left| try graphNode(parser, left, nodes, memo) else null;
+    const rhs = if (n.rhs) |right| try graphNode(parser, right, nodes, memo) else null;
+    const index = nodes.items.len;
+    try nodes.append(.{ .op = n.op, .lhs = lhs, .rhs = rhs, .low = n.low, .high = n.high, .width = if (Parser.pure(n)) try parser.bitWidth(n) else null });
+    try memo.put(n, index);
+    return index;
+}
+
+/// @type Detailed : Reduced Spectra contract and source-level inference metadata.
+pub const Detailed = struct { spectra: []const u8, semantics: semantics.Graph };
+/// @brief : Compile SVA and retain its typed signal and expression graph.
+/// @param[in] source : Input source text or syntax representation.
+/// @return : The computed result on success.
+/// @error : Propagates allocation and called-operation failures.
+pub fn compileDetailed(source: []const u8) !Detailed {
+    return detailed(source, false);
+}
+
+/// @brief : Attempt verified lowering without reporting a rejected intermediate path.
+/// @param[in] source : Single-module source text considered before contract projection.
+/// @return : Spectra and typed metadata when the direct representation is established.
+/// @error : InvalidSva for an unsupported direct reduction; propagates allocation failures.
+pub fn probeDetailed(source: []const u8) !Detailed {
+    return detailed(source, true);
+}
+
+/// @brief : Lower a source contract with optional diagnostic output.
+/// @param[in] source : Contract source text.
+/// @param[in] quiet : Suppress diagnostics while probing an intermediate representation.
+/// @return : Verified GR(1) text and the original typed expression graph.
+/// @error : InvalidSva and allocation or expression-graph failures.
+fn detailed(source: []const u8, quiet: bool) !Detailed {
+    var parser = Parser{ .tokens = try lex(source), .quiet = quiet };
+    const spectra = try parser.parse();
+    var signals = List(semantics.Signal).init(A);
+    for (parser.signals.items) |signal| {
+        if (eq(signal.name, "clk")) continue;
+        const bits = try A.alloc([]const u8, signal.width);
+        for (bits, 0..) |*bit, i| bit.* = if (signal.helper) try fmt("__sva_{s}", .{signal.name}) else if (signal.vector) try fmt("__bv_{s}_{d}", .{ signal.name, i }) else signal.name;
+        try signals.append(.{ .name = signal.name, .width = signal.width, .input = signal.input, .local = signal.local, .bit = signal.bit, .vector = signal.vector, .helper = signal.helper, .bits = bits });
+    }
+    var nodes = List(semantics.Expr).init(A);
+    var properties = List(semantics.Property).init(A);
+    var memo = std.AutoHashMap(*Node, usize).init(A);
+    for (parser.properties.items) |property| try properties.append(.{ .root = try graphNode(&parser, property.body, &nodes, &memo), .assumption = property.role == .assumption, .initial = property.initial });
+    return .{ .spectra = spectra, .semantics = .{ .signals = try signals.toOwnedSlice(), .nodes = try nodes.toOwnedSlice(), .properties = try properties.toOwnedSlice() } };
+}
+
+/// @brief : Compile the supported source language, rejecting unproved reductions.
+/// @param[in] source : Input source text or syntax representation.
+/// @return : The computed result on success.
+/// @error : Propagates allocation and called-operation failures.
 pub fn compile(source: []const u8) ![]const u8 {
     var parser = Parser{ .tokens = try lex(source) };
     return parser.parse();

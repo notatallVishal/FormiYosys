@@ -1,3 +1,9 @@
+/** @file : examples/bounded_response.sva
+ *  @brief : Bounded response specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
 module BoundedResponse(input bit clk, input bit req, output bit grant);
     // Every request gets a grant two or three samples later.
     assert property (@(posedge clk) req |-> ##[2:3] grant);

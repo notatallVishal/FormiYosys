@@ -1,0 +1,9 @@
+/** @file : examples/incremental_justice.sva
+ *  @brief : Incremental justice specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
+module IncrementalDemo(input bit clk, input bit req, output bit grant);
+    assert property (@(posedge clk) s_eventually grant);
+endmodule

@@ -1,3 +1,9 @@
+/** @file : examples/sequence.sva
+ *  @brief : Sequence specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
 module Sequence(input bit clk, input bit a, b, output bit grant);
     sequence request;
         first_match((a ##[1:2] b) or (a ##1 a));

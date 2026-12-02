@@ -4,9 +4,16 @@ __pycache__/
 *.pyc
 build/
 obj_dir/
-test/
+test/*
+!test/test_main_cli.py
+!test/test_full_pipeline.py
+!test/test_sequence_detector.py
+!test/test_programmable_sequence_detector.py
+!test/pipeline.py
+!test/controller_audit.py
 spectra-exploration/
 spectra-cli.jar
 abc.history
 reports/
 .nvim/
+frys-out/

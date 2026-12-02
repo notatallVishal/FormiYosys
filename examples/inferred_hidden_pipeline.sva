@@ -1,0 +1,10 @@
+/** @file : examples/inferred_hidden_pipeline.sva
+ *  @brief : Inferred hidden pipeline specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
+module InferredHiddenPipeline(input bit clk, input bit [1:0] data, output bit [1:0] q);
+    initial assert (q == 2'b00);
+    assert property (@(posedge clk) q == $past(data, 2));
+endmodule

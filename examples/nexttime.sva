@@ -1,3 +1,9 @@
+/** @file : examples/nexttime.sva
+ *  @brief : Nexttime specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
 module Nexttime(input bit clk, input bit req,
                 output bit via_nonoverlap, via_delay, via_nexttime);
     // The same one-sample response expressed three standard SVA ways.

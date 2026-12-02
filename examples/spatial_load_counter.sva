@@ -1,0 +1,11 @@
+/** @file : examples/spatial_load_counter.sva
+ *  @brief : Spatial load counter specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
+module SpatialLoadCounter(input bit clk, load, input bit [1:0] data, output bit [1:0] count);
+    initial assert (count == 2'd1);
+    assert property (@(posedge clk) load |=> count == $past(data));
+    assert property (@(posedge clk) !load |=> count == ($past(count) + 2'd1));
+endmodule

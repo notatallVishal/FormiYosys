@@ -1,0 +1,11 @@
+/** @file : examples/inferred_mixed_control.sva
+ *  @brief : Inferred mixed control specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
+module InferredMixedControl(input bit clk, input bit data, output bit q, output bit [2:0] mode);
+    initial assert (mode == 3'b000 && q == 1'b0);
+    assert property (@(posedge clk) 1'b1 |=> mode == ($past(mode) + 3'd1));
+    assert property (@(posedge clk) q == (($past(mode[0]) & $past(data)) | (~$past(mode[0]) & $past(q))));
+endmodule

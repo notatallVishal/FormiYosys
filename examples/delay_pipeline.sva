@@ -1,0 +1,11 @@
+/** @file : examples/delay_pipeline.sva
+ *  @brief : Delay pipeline specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
+module DelayPipeline(input bit clk, input bit req, output bit gnt);
+    // An obligation, not an equality: grants at other times remain permitted.
+    // Inference must check the selected controller before emitting a delay line.
+    assert property (@(posedge clk) req |-> ##4 gnt);
+endmodule

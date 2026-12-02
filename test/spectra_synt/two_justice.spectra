@@ -1,0 +1,6 @@
+module TwoJustice
+env boolean tick;
+sys boolean a;
+sys boolean b;
+gar GF a;
+gar GF b;

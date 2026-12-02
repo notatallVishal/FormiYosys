@@ -1,3 +1,9 @@
+/** @file : examples/abstracted_value.sva
+ *  @brief : Abstracted value specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
 module AbstractedValue(input bit clk, input bit [1:0] observed_count,
                        output bit at_max);
     // observed_count represents a value supplied by existing RTL, a function,

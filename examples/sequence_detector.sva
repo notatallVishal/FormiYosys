@@ -1,0 +1,12 @@
+/** @file : examples/sequence_detector.sva
+ *  @brief : Overlapping serial detector for 8'b11100010, MSB first.
+ *  @see README.md
+ */
+module SequenceDetector(input bit clk, input bit serial, output bit detected);
+    // Include the current sample: assert exactly on the final zero.
+    // Bit inputs have zero-valued prehistory, so startup cannot match.
+    assert property (@(posedge clk) detected ==
+        ($past(serial, 7) && $past(serial, 6) && $past(serial, 5) &&
+         !$past(serial, 4) && !$past(serial, 3) && !$past(serial, 2) &&
+         $past(serial) && !serial));
+endmodule

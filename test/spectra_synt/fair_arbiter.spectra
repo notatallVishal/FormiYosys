@@ -1,0 +1,10 @@
+module FairArbiter
+env boolean req0;
+env boolean req1;
+sys boolean grant0;
+sys boolean grant1;
+gar G !(grant0 & grant1);
+gar G (grant0 -> req0);
+gar G (grant1 -> req1);
+gar GF (!req0 | grant0);
+gar GF (!req1 | grant1);

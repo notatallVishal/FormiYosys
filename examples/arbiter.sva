@@ -1,3 +1,9 @@
+/** @file : examples/arbiter.sva
+ *  @brief : Arbiter specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
 module Arbiter(input logic clk, input logic req0, req1,
                output logic grant0, grant1);
     (* safety *) assert property (@(posedge clk) !(grant0 && grant1));

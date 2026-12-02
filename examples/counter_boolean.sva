@@ -1,3 +1,9 @@
+/** @file : examples/counter_boolean.sva
+ *  @brief : Counter boolean specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
 module CounterBoolean(input bit clk, output bit x0, x1, x2);
     // The same modulo-8 counter, expanded to the supported Boolean subset.
     // Read the count as {x2, x1, x0}. No counter implementation is supplied.

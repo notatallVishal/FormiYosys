@@ -1,3 +1,9 @@
+/** @file : examples/until.sva
+ *  @brief : Until specification fixture.
+ *  @author : vishal.
+ *  File styled by GPT-6.
+ *  @see README.md
+ */
 module Until(input bit clk, input bit req, output bit busy, done);
     // Wait with busy asserted until done; done must eventually occur.
     assert property (@(posedge clk) req |-> (busy s_until done));
